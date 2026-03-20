@@ -2,6 +2,10 @@
 
 Esta calculadora IP ha sido diseñada y programada por **MTI. José Arturo Bustamante Lazcano** para la materia de **Redes de Computadora**, en el semestre enero-junio de 2025, en el ITSSNA.
 
+# Despliegue de la aplicacion
+consulta nuestra aplicacion en: https://calculadora-ip-omega.vercel.app/
+![URL Vercel](image.png)
+
 ## Propósito y Uso
 
 La Calculadora IP es una herramienta interactiva diseñada para facilitar el cálculo y la comprensión de los parámetros fundamentales de las redes IP. Permite a estudiantes y profesionales de redes determinar rápidamente la dirección de red, la dirección de broadcast, el rango de hosts utilizables, la máscara de subred y otra información relevante a partir de una dirección IP y una máscara (en formato CIDR o decimal).
