@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Subredes IP</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        .mono {
+            font-family: 'Fira Code', monospace;
+        }
+        .binary-digit {
+            display: inline-block;
+            width: 0.6rem;
+            text-align: center;
+        }
+        .binary-group::after {
+            content: ".";
+            color: #cbd5e1;
+            margin: 0 2px;
+        }
+        .binary-group:last-child::after {
+            content: "";
+        }
+        .net-bit { color: #3b82f6; font-weight: 600; }
+        .host-bit { color: #94a3b8; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-3xl font-bold text-slate-900 mb-2">Calculadora IP Material Elaborado en el ITSSNA para la materia Redes de Computadora</h1>
+            <p class="text-slate-600">Calcula segmentos de red, máscaras y rangos de hosts.</p>
+        </header>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden mb-6">
+            <div class="p-6 border-b border-slate-100 bg-slate-50/50">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Dirección IP</label>
+                        <input type="text" id="ipInput" value="192.168.1.1" placeholder="ej. 172.16.0.1" 
+                               class="w-full px-4 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-700 mb-1">Máscara</label>
+                        <input type="text" id="maskInput" value="24" placeholder="ej. 24 o 255.255.255.0" 
+                               class="w-full px-4 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all font-mono">
+                    </div>
+                </div>
+                <div id="errorMessage" class="hidden mt-3 text-sm text-red-600 font-medium"></div>
+            </div>
+
+            <div class="p-0 overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 text-slate-500 uppercase text-xs font-semibold">
+                        <tr>
+                            <th class="px-6 py-3 border-b border-slate-100">Parámetro</th>
+                            <th class="px-6 py-3 border-b border-slate-100">Dirección Decimal</th>
+                            <th class="px-6 py-3 border-b border-slate-100">Representación Binaria</th>
+                        </tr>
+                    </thead>
+                    <tbody id="resultBody" class="text-slate-700 divide-y divide-slate-100">
+                        <!-- Los resultados se insertarán aquí -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <h3 class="text-lg font-semibold text-slate-900 mb-4 flex items-center">
+                    <span class="p-2 bg-blue-100 text-blue-600 rounded-lg mr-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 12h10"/><path d="M7 8h10"/><path d="M7 16h10"/></svg>
+                    </span>
+                    Información de Hosts
+                </h3>
+                <div class="space-y-3" id="hostStats">
+                    <!-- Estadísticas de hosts -->
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
+                <h3 class="text-lg font-semibold text-slate-900 mb-4 flex items-center">
+                    <span class="p-2 bg-green-100 text-green-600 rounded-lg mr-3">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
+                    </span>
+                    Detalles de Red
+                </h3>
+                <div class="space-y-3" id="networkStats">
+                    <!-- Estadísticas de red -->
+                </div>
+            </div>
+        </div>
+        
+        <footer class="mt-8 text-center text-slate-400 text-sm">
+            Diseñado y programado por MTI. José Arturo Bustamante Lazcano Semestre enero junio 2025.
+        </footer>
+    </div>
+
+    <script>
+        const ipInput = document.getElementById('ipInput');
+        const maskInput = document.getElementById('maskInput');
+        const resultBody = document.getElementById('resultBody');
+        const hostStats = document.getElementById('hostStats');
+        const networkStats = document.getElementById('networkStats');
+        const errorMessage = document.getElementById('errorMessage');
+
+        // Helpers
+        const ipToLong = (ip) => {
+            return ip.split('.').reduce((acc, octet) => (acc << 8) + parseInt(octet, 10), 0) >>> 0;
+        };
+
+        const longToIp = (long) => {
+            return [
+                (long >>> 24) & 0xFF,
+                (long >>> 16) & 0xFF,
+                (long >>> 8) & 0xFF,
+                long & 0xFF
+            ].join('.');
+        };
+
+        const getBinary = (long, maskLen) => {
+            const str = (long >>> 0).toString(2).padStart(32, '0');
+            let html = '';
+            for (let i = 0; i < 32; i++) {
+                if (i > 0 && i % 8 === 0) html += '<span class="text-slate-300 mx-1">.</span>';
+                const isNetBit = i < maskLen;
+                html += `<span class="${isNetBit ? 'net-bit' : 'host-bit'}">${str[i]}</span>`;
+            }
+            return `<div class="mono text-xs tracking-tighter">${html}</div>`;
+        };
+
+        const isValidIp = (ip) => {
+            const regex = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+            return regex.test(ip);
+        };
+
+        const parseMask = (mask) => {
+            // Check if it's CIDR (/24)
+            if (mask.startsWith('/')) mask = mask.substring(1);
+            if (!isNaN(mask) && mask >= 0 && mask <= 32) return parseInt(mask);
+            
+            // Check if it's dotted decimal
+            if (isValidIp(mask)) {
+                const long = ipToLong(mask);
+                const str = (long >>> 0).toString(2);
+                const firstZero = str.indexOf('0');
+                if (firstZero !== -1 && str.substring(firstZero).includes('1')) return null; // Invalid mask
+                return str.split('1').length - 1;
+            }
+            return null;
+        };
+
+        const calculate = () => {
+            const ipStr = ipInput.value.trim();
+            const maskStr = maskInput.value.trim();
+            
+            errorMessage.classList.add('hidden');
+
+            if (!isValidIp(ipStr)) {
+                showError("Dirección IP inválida");
+                return;
+            }
+
+            const cidr = parseMask(maskStr);
+            if (cidr === null) {
+                showError("Máscara de red o CIDR inválido");
+                return;
+            }
+
+            const ipLong = ipToLong(ipStr);
+            const maskLong = (0xFFFFFFFF << (32 - cidr)) >>> 0;
+            const netLong = (ipLong & maskLong) >>> 0;
+            const broadcastLong = (netLong | (~maskLong >>> 0)) >>> 0;
+            const wildcardLong = (~maskLong >>> 0);
+            
+            let hostMin = (netLong + 1) >>> 0;
+            let hostMax = (broadcastLong - 1) >>> 0;
+            let numHosts = (broadcastLong - netLong - 1) > 0 ? (broadcastLong - netLong - 1) : 0;
+
+            // Special cases for /31 and /32
+            if (cidr === 32) {
+                hostMin = netLong;
+                hostMax = netLong;
+                numHosts = 1;
+            } else if (cidr === 31) {
+                hostMin = netLong;
+                hostMax = broadcastLong;
+                numHosts = 2;
+            }
+
+            renderResults({
+                address: { label: 'Address', val: ipStr, long: ipLong },
+                netmask: { label: 'Netmask', val: `${longToIp(maskLong)} = ${cidr}`, long: maskLong },
+                wildcard: { label: 'Wildcard', val: longToIp(wildcardLong), long: wildcardLong },
+                network: { label: 'Network', val: `${longToIp(netLong)}/${cidr}`, long: netLong },
+                broadcast: { label: 'Broadcast', val: longToIp(broadcastLong), long: broadcastLong },
+                hostMin: { label: 'HostMin', val: longToIp(hostMin), long: hostMin },
+                hostMax: { label: 'HostMax', val: longToIp(hostMax), long: hostMax }
+            }, cidr, numHosts);
+        };
+
+        const showError = (msg) => {
+            errorMessage.textContent = msg;
+            errorMessage.classList.remove('hidden');
+        };
+
+        const renderResults = (data, cidr, numHosts) => {
+            resultBody.innerHTML = '';
+            
+            const rows = ['address', 'netmask', 'wildcard', 'network', 'broadcast', 'hostMin', 'hostMax'];
+            
+            rows.forEach(key => {
+                const item = data[key];
+                const row = document.createElement('tr');
+                row.className = "hover:bg-slate-50 transition-colors";
+                row.innerHTML = `
+                    <td class="px-6 py-4 font-medium text-slate-500 text-sm">${item.label}</td>
+                    <td class="px-6 py-4 font-mono font-semibold text-slate-900">${item.val}</td>
+                    <td class="px-6 py-4">${getBinary(item.long, cidr)}</td>
+                `;
+                resultBody.appendChild(row);
+            });
+
+            // Stats
+            const classType = (data.address.long >>> 31) === 0 ? 'A' : 
+                             (data.address.long >>> 30) === 2 ? 'B' :
+                             (data.address.long >>> 29) === 6 ? 'C' : 'D/E';
+
+            hostStats.innerHTML = `
+                <div class="flex justify-between items-center py-2 border-b border-slate-50">
+                    <span class="text-slate-500">Hosts por red:</span>
+                    <span class="font-bold text-blue-600">${numHosts.toLocaleString()}</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-slate-50">
+                    <span class="text-slate-500">Rango utilizable:</span>
+                    <span class="text-sm font-mono">${data.hostMin.val} - ${data.hostMax.val}</span>
+                </div>
+            `;
+
+            networkStats.innerHTML = `
+                <div class="flex justify-between items-center py-2 border-b border-slate-50">
+                    <span class="text-slate-500">Clase de red:</span>
+                    <span class="font-bold text-slate-700">Clase ${classType}</span>
+                </div>
+                <div class="flex justify-between items-center py-2 border-b border-slate-50">
+                    <span class="text-slate-500">Tipo:</span>
+                    <span class="px-2 py-1 bg-slate-100 rounded text-xs font-bold uppercase text-slate-600">
+                        ${isPrivate(data.address.long) ? 'Privada' : 'Pública'}
+                    </span>
+                </div>
+            `;
+        };
+
+        const isPrivate = (long) => {
+            // 10.0.0.0/8
+            if ((long & 0xFF000000) >>> 0 === 0x0A000000) return true;
+            // 172.16.0.0/12
+            if ((long & 0xFFF00000) >>> 0 === 0xAC100000) return true;
+            // 192.168.0.0/16
+            if ((long & 0xFFFF0000) >>> 0 === 0xC0A80000) return true;
+            return false;
+        }
+
+        ipInput.addEventListener('input', calculate);
+        maskInput.addEventListener('input', calculate);
+
+        // Initial calculation
+        window.onload = calculate;
+    </script>
+</body>
+</html>
